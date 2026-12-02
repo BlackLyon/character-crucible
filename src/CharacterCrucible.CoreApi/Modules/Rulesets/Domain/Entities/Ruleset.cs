@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Constants;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Exceptions;
 
 namespace CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Entities;
 
@@ -54,7 +55,7 @@ public class Ruleset
         }
         if (version.Status != RulesetVersionStatus.Published)
         {
-            throw new InvalidOperationException("Only published versions can be set as the current version.");
+            throw RulesetRuleException.VersionNotPublished();
         }
         CurrentVersion = version;
     }
@@ -64,11 +65,11 @@ public class Ruleset
     {
         if (_versions.Any(v => v.MajorVersion == majorVersionNumber && v.MinorVersion == minorVersionNumber))
         {
-            throw new InvalidOperationException("A version with the specified major and minor version numbers already exists.");
+            throw RulesetRuleException.VersionNumberTaken(majorVersionNumber, minorVersionNumber);
         }
 
         if (_versions.Any(v => v.Status == RulesetVersionStatus.Draft))
-            throw new InvalidOperationException("This ruleset already has an open draft.");
+            throw RulesetRuleException.DraftExists();
 
         var draftVersion = new RulesetVersion(majorVersionNumber, minorVersionNumber, kind);
         _versions.Add(draftVersion);

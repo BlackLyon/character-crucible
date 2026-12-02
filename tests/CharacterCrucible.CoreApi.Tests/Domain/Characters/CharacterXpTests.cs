@@ -1,4 +1,5 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
 
 namespace CharacterCrucible.CoreApi.Tests.Domain.Characters;
@@ -11,8 +12,9 @@ public class CharacterXpTests
     {
         var character = ACharacter().InStatus(CharacterStatus.PendingApproval).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.GrantXp(Narrator, 5, "Session award", Clock()));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.GrantXp(Narrator, 5, "Session award", Clock()));
 
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
         Assert.Equal((0, 0), (character.TotalEarnedXp, character.UnspentXp));
     }
 }

@@ -1,4 +1,5 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 
 using static CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects.AuditChanges;
@@ -15,7 +16,7 @@ public partial class Character
 
         if (Status != CharacterStatus.Active)
         {
-            throw new InvalidOperationException($"Cannot grant XP to a character that is not in the {CharacterStatus.Active} status. Current status: {Status}.");
+            throw CharacterRuleException.CannotGrantXp(Status);
         }
 
         var previousTotal = TotalEarnedXp;

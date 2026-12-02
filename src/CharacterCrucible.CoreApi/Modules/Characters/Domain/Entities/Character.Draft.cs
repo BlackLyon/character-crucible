@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Inputs;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 
@@ -11,7 +12,7 @@ public partial class Character
     {
         if (Status != CharacterStatus.Draft)
         {
-            throw new InvalidOperationException($"Cannot update a character that is not in the {CharacterStatus.Draft} status. Current status: {Status}.");
+            throw CharacterRuleException.CannotUpdateDraft(Status);
         }
 
         ApplyDraft(draft);

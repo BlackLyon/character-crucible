@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 
 using static CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects.AuditChanges;
@@ -121,25 +122,26 @@ public partial class Character
         }
 
         var inFlight = _requests.Where(r => r.IsInFlight).ToList();
+        var availableXp = UnspentXp - inFlight.Sum(r => r.QuotedCost);
 
         if (Status != CharacterStatus.Active)
         {
-            throw new InvalidOperationException($"Cannot create an advancement request for a character not in {CharacterStatus.Active} status. Current status: {Status}.");
+            throw CharacterRuleException.CannotSubmitRequest(Status);
         }
 
         if (inFlight.Count >= MaxRequestsInFlight)
         {
-            throw new InvalidOperationException($"Not able to submit the request.  The character already has {MaxRequestsInFlight} requests pending.");
+            throw CharacterRuleException.TooManyInFlight(MaxRequestsInFlight);
         }
 
         if (inFlight.Any(r => r.TargetKind == request.TargetKind && r.TargetKey == request.TargetKey))
         {
-            throw new InvalidOperationException("This request is already pending and cannot be submitted again.");
+            throw CharacterRuleException.AlreadyRequested(request.TargetKind, request.TargetKey);
         }
 
-        if (UnspentXp - inFlight.Sum(r => r.QuotedCost) < request.QuotedCost)
+        if (availableXp < request.QuotedCost)
         {
-            throw new InvalidOperationException("This request cannot be completed as the character does not have enough XP.");
+            throw CharacterRuleException.InsufficientXp(availableXp, request.QuotedCost);
         }
     }
 }

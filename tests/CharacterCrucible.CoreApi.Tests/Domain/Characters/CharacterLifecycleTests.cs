@@ -1,4 +1,5 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 using Microsoft.Extensions.Time.Testing;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
@@ -17,8 +18,9 @@ public class CharacterLifecycleTests
     {
         var character = ACharacter().InStatus(CharacterStatus.Active).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SendBack("Needs a backstory."));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SendBack("Needs a backstory."));
 
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
         Assert.Equal(CharacterStatus.Active, character.Status);
     }
 
@@ -38,8 +40,9 @@ public class CharacterLifecycleTests
     {
         var character = ACharacter().InStatus(status).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.Approve(Narrator, Clock()));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.Approve(Narrator, Clock()));
 
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
         Assert.Equal(status, character.Status);
     }
 
@@ -71,8 +74,9 @@ public class CharacterLifecycleTests
     {
         var character = ACharacter().InStatus(CharacterStatus.DraftBanned).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.ReturnToPlay(Narrator, "Appeal accepted.", Clock()));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.ReturnToPlay(Narrator, "Appeal accepted.", Clock()));
 
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
         Assert.Equal(CharacterStatus.DraftBanned, character.Status);
     }
 

@@ -16,6 +16,7 @@ namespace CharacterCrucible.CoreApi.Tests.Architecture;
 public class ModuleBoundaryTests
 {
     private const string ModulesRoot = "CharacterCrucible.CoreApi.Modules";
+    private const string SharedKernelRoot = "CharacterCrucible.CoreApi.SharedKernel";
 
     private static readonly Assembly CoreApi = typeof(Ruleset).Assembly;
 
@@ -102,6 +103,29 @@ public class ModuleBoundaryTests
 
             Assert.True(result.IsSuccessful, Describe(module, other, result));
         }
+    }
+
+    /// <summary>
+    /// The shared kernel sits outside <c>Modules/</c>, so the test above never checks it. Every
+    /// module depends on it, so one reference back into a module would couple them all.
+    /// </summary>
+    [Fact]
+    public void Shared_kernel_does_not_depend_on_any_module()
+    {
+        var kernelTypes = Types.InAssembly(CoreApi)
+            .That().ResideInNamespace(SharedKernelRoot)
+            .GetTypes()
+            .ToArray();
+
+        Assert.True(kernelTypes.Length > 0,
+            $"No types found in {SharedKernelRoot}, so this boundary is unverified.");
+
+        var result = Types.InAssembly(CoreApi)
+            .That().ResideInNamespace(SharedKernelRoot)
+            .ShouldNot().HaveDependencyOn(ModulesRoot)
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Describe("SharedKernel", "any module", result));
     }
 
     /// <summary>

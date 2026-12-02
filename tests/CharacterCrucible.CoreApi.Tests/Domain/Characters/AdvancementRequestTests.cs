@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Tests.Builders;
 using Microsoft.Extensions.Time.Testing;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
@@ -27,8 +28,9 @@ public class AdvancementRequestTests
         var request = ARequestIn(status);
         var reviewedBy = request.ReviewedBy;
 
-        Assert.Throws<InvalidOperationException>(() => request.Approve(Player.Id, Later()));
+        var refused = Assert.Throws<CharacterRuleException>(() => request.Approve(Player.Id, Later()));
 
+        Assert.Equal(CharacterRuleException.AdvancementInvalidStatusCode, refused.Code);
         Assert.Equal(status, request.RequestStatus);
         Assert.Equal(reviewedBy, request.ReviewedBy);
     }
@@ -40,8 +42,9 @@ public class AdvancementRequestTests
         var request = ARequestIn(status);
         var reviewedBy = request.ReviewedBy;
 
-        Assert.Throws<InvalidOperationException>(() => request.Reject(Player.Id, "Too late.", Later()));
+        var refused = Assert.Throws<CharacterRuleException>(() => request.Reject(Player.Id, "Too late.", Later()));
 
+        Assert.Equal(CharacterRuleException.AdvancementInvalidStatusCode, refused.Code);
         Assert.Equal(status, request.RequestStatus);
         Assert.Equal(reviewedBy, request.ReviewedBy);
     }
