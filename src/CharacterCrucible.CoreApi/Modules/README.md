@@ -36,6 +36,14 @@ It derives the module roster from the namespaces actually present, so a module a
 covered the day it gains its first type — a hardcoded list would leave it silently unchecked
 while the suite stayed green.
 
+### The shared kernel
+
+`CharacterCrucible.CoreApi.SharedKernel` holds the few types every module needs, and sits outside
+`Modules/` so the boundary rule doesn't treat it as a module. Today that's `DomainRuleException`,
+the base for each module's rule refusals. **It depends on no module**, which `ModuleBoundaryTests`
+checks. A type goes there only when two modules need the same thing; `FieldLengths` is per
+module, because the lengths aren't shared.
+
 ### What the architecture test cannot see
 
 Green is not proof. Four kinds of breach are invisible to it, all measured:
@@ -75,6 +83,7 @@ Modules/Rulesets/
     ValueObjects/   CostRule, DomainBand, PublicationRecord, …
     Enums/          one per file
     Constants/      FieldLengths — one source for the guards and the EF configuration
+    Exceptions/     the module's rule refusal, its codes and messages
   Persistence/      EF configurations          (added when needed)
   Endpoints/        minimal API endpoints      (added when needed)
 ```

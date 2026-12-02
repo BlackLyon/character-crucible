@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 
 namespace CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
 
@@ -64,7 +65,7 @@ public class AdvancementRequest
     {
         if (RequestStatus is not RequestStatus.PendingApproval)
         {
-            throw new InvalidOperationException($"Cannot approve a request that is not pending approval. Current status: {RequestStatus}.");
+            throw CharacterRuleException.CannotApproveRequest(RequestStatus);
         }
 
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -79,7 +80,7 @@ public class AdvancementRequest
     {
         if (RequestStatus is not RequestStatus.PendingApproval)
         {
-            throw new InvalidOperationException($"Cannot reject a request that is not pending approval. Current status: {RequestStatus}.");
+            throw CharacterRuleException.CannotRejectRequest(RequestStatus);
         }
 
         ArgumentNullException.ThrowIfNull(timeProvider);

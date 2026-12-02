@@ -1,5 +1,6 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Constants;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.ValueObjects;
 using System.Security.Cryptography;
 using System.Text;
@@ -104,7 +105,7 @@ public class RulesetVersion
     {
         if (Status == RulesetVersionStatus.Published)
         {
-            throw new InvalidOperationException("The version has already been published.");
+            throw RulesetRuleException.VersionPublished();
         }
 
         // A published version is immutable, so a blank value here freezes into a snapshot
@@ -127,7 +128,7 @@ public class RulesetVersion
     {
         if (Status == RulesetVersionStatus.Published)
         {
-            throw new InvalidOperationException("Not able to edit the version as it has already been published");
+            throw RulesetRuleException.VersionPublished();
         }
     }
 }

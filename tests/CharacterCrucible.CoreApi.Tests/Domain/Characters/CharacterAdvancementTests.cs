@@ -1,4 +1,5 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 using CharacterCrucible.CoreApi.Tests.Builders;
 using Microsoft.Extensions.Time.Testing;
@@ -18,8 +19,9 @@ public class CharacterAdvancementTests
         var character = ACharacter().InStatus(CharacterStatus.PendingApproval).Build();
         var request = ATraitRequest(character).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SubmitRequest(request));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitRequest(request));
 
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
         // Null, not merely unchanged: it has never been set, so any write would show.
         Assert.Null(character.LastRequestSubmittedAt);
     }
@@ -101,8 +103,9 @@ public class CharacterAdvancementTests
         var character = ACharacter().InStatus(CharacterStatus.Active).WithXp(2).Build();
         var request = ATraitRequest(character).WithCost(3).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SubmitRequest(request));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitRequest(request));
 
+        Assert.Equal(CharacterRuleException.AdvancementInsufficientXpCode, refused.Code);
         Assert.Null(character.LastRequestSubmittedAt);
     }
 
@@ -131,8 +134,9 @@ public class CharacterAdvancementTests
         var second = ATraitRequest(character).WithKey("resolve").InStatus(inFlightStatus).Submitted().Build();
         var newRequest = ATraitRequest(character).WithKey("composure").WithSubmittedDate(later).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SubmitRequest(newRequest));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitRequest(newRequest));
 
+        Assert.Equal(CharacterRuleException.AdvancementTooManyInFlightCode, refused.Code);
         Assert.Equal(Now, character.LastRequestSubmittedAt);
     }
 
@@ -157,8 +161,9 @@ public class CharacterAdvancementTests
         var inFlight = AnAbilityRequest(character).Submitted().Build();
         var duplicate = AnAbilityRequest(character).WithSubmittedDate(later).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SubmitRequest(duplicate));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitRequest(duplicate));
 
+        Assert.Equal(CharacterRuleException.AdvancementAlreadyRequestedCode, refused.Code);
         Assert.Equal(Now, character.LastRequestSubmittedAt);
     }
 
@@ -183,8 +188,9 @@ public class CharacterAdvancementTests
         var inFlight = ATraitRequest(character).WithCost(3).WithKey("composure").Submitted().Build();
         var newRequest = ATraitRequest(character).WithCost(3).WithKey("resolve").WithSubmittedDate(later).Build();
 
-        Assert.Throws<InvalidOperationException>(() => character.SubmitRequest(newRequest));
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitRequest(newRequest));
 
+        Assert.Equal(CharacterRuleException.AdvancementInsufficientXpCode, refused.Code);
         Assert.Equal(Now, character.LastRequestSubmittedAt);
     }
 
