@@ -22,8 +22,9 @@ The project is being built in stages, domain first. Nothing runs end to end yet.
 
 - **`Rulesets`:** written, mapped to Postgres with EF Core, and covered by Testcontainers
   persistence tests. Those include the database-level invariants and publishing an immutable
-  version, which takes two saves. Its domain rules, such as publishing only once and editing only
-  a draft, have no unit tests of their own yet. See
+  version, which takes two saves. Guard tests cover its domain rules, such as publishing only once
+  and editing only a draft, each checked by breaking the code it covers. A few argument checks,
+  such as a blank name, are still untested. See
   [its README](src/CharacterCrucible.CoreApi/Modules/Rulesets/README.md).
 - **`Characters`:** the domain is written. That covers characters, their review and play status, XP
   with a ledger and an audit trail, and advancement requests from submission to apply. It's mapped

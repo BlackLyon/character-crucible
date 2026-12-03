@@ -139,10 +139,12 @@ Recorded so none of these reads as an oversight:
   that Postgres no longer rejects a non-JSON snapshot at write time, and nothing else does either.
 - **Two bands may share a `MinimumScore`**, and nothing orders them. Deferred to authoring.
 
-**Not yet tested:** the domain's own guards, which are publishing once, editing only a draft, one
-open draft per ruleset, and only an owned, published version becoming current. The database
-indexes behind the draft and version rules are tested. The guards themselves have no unit tests.
-That matters most for invariant 4, which has nothing else behind it.
+**Tested:** the domain's own guards, which are publishing once, editing only a draft, one open
+draft per ruleset, no reused version number, and only an owned, published version becoming
+current. That last one matters most, because invariant 4 has nothing else behind it.
+
+**Not yet tested:** the argument checks for blank values and version-number ranges in the
+`Ruleset` and `RulesetVersion` constructors and `Publish`. Length checks are tested.
 
 ## `PublicationRecord` and the content hash
 
