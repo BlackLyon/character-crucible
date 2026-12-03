@@ -45,6 +45,7 @@ public partial class Character
     private readonly IList<AdvancementRequest> _requests = [];
     private const int MaxRequestsInFlight = 2;
 
+    // Call only after every check has passed: a refused call must leave no audit row.
     private void RecordAudit(Actor actor, AuditAction action, AuditChange change, string? reason, TimeProvider timeProvider, Guid? requestId = null, string? engineVersion = null)
     {
         _auditEntries.Add(new AuditEntry(actor, action, change, reason, requestId, RulesetVersionId, engineVersion, timeProvider));

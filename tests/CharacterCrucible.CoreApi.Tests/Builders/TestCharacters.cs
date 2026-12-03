@@ -39,6 +39,9 @@ internal static class TestCharacters
     public static TheoryData<TStatus> StatusesExcept<TStatus>(params TStatus[] allowed) where TStatus : struct, Enum =>
         new(Enum.GetValues<TStatus>().Except(allowed));
 
+    /// <summary>Character statuses other than Draft, for the methods that only work on a draft.</summary>
+    public static TheoryData<CharacterStatus> NotDraft => StatusesExcept(CharacterStatus.Draft);
+
     /// <summary>Request statuses a request can't be applied, marked applied or marked failed from.</summary>
     public static TheoryData<RequestStatus> NotAppliable => StatusesExcept(RequestStatus.Queued, RequestStatus.Approved);
 

@@ -1,4 +1,5 @@
-﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 
@@ -12,6 +13,7 @@ public partial class Character
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount, nameof(amount));
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reason.Length, FieldLengths.Reason, nameof(reason));
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         if (Status != CharacterStatus.Active)
