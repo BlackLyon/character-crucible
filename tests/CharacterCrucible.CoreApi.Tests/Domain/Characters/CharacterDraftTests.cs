@@ -1,5 +1,8 @@
 ﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
+using CharacterCrucible.CoreApi.Tests.Builders;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
 
 namespace CharacterCrucible.CoreApi.Tests.Domain.Characters;
@@ -71,5 +74,22 @@ public class CharacterDraftTests
 
         Assert.Equal("abilities", refused.ParamName);
         Assert.Equal(original.Abilities, character.Abilities);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotDraft), MemberType = typeof(TestCharacters))]
+    public void Updating_a_draft_refuses_a_character_not_in_Draft_and_keeps_the_sheet(CharacterStatus status)
+    {
+        var original = ADraft().WithAbilities("parry").Build();
+        var replacement = ADraft().WithTraits(new CharacterTrait("wits", 3)).Build();
+        var character = ACharacter().WithSheet(original).InStatus(status).Build();
+        var traitsBefore = character.Traits.ToList();
+        var abilitiesBefore = character.Abilities.ToList();
+
+        var refused = Assert.Throws<CharacterRuleException>(() => character.UpdateDraft(replacement));
+
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
+        Assert.Equal(traitsBefore, character.Traits);
+        Assert.Equal(abilitiesBefore, character.Abilities);
     }
 }

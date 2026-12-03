@@ -29,8 +29,8 @@ The project is being built in stages, domain first. Nothing runs end to end yet.
 - **`Characters`:** the domain is written. That covers characters, their review and play status, XP
   with a ledger and an audit trail, and advancement requests from submission to apply. It's mapped
   to Postgres and covered by Testcontainers mapping tests. Guard tests cover most of its methods, and
-  each was checked by breaking the code it covers and seeing the test fail. A few refusals, such
-  as `GrantXp`'s amount and reason checks, are still untested. See
+  each was checked by breaking the code it covers and seeing the test fail. Every rule refusal is
+  tested. Some argument checks, mostly null and blank values, are not yet. See
   [its README](src/CharacterCrucible.CoreApi/Modules/Characters/README.md).
 - **EF probes:** a test project that pins down how EF Core and Npgsql behave, the facts the
   persistence design depends on, before the real configuration relies on them. See

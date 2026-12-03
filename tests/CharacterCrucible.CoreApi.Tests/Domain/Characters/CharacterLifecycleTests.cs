@@ -1,7 +1,10 @@
-﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
+﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 using Microsoft.Extensions.Time.Testing;
+using CharacterCrucible.CoreApi.Tests.Builders;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
 
 namespace CharacterCrucible.CoreApi.Tests.Domain.Characters;
@@ -12,6 +15,26 @@ public class CharacterLifecycleTests
     public static TheoryData<CharacterStatus> NotPendingApproval => StatusesExcept(CharacterStatus.PendingApproval);
     public static TheoryData<CharacterStatus> NotARemovalTarget =>
         StatusesExcept(CharacterStatus.Banned, CharacterStatus.Dead, CharacterStatus.Retired);
+    public static TheoryData<CharacterStatus> NotDraftBanned => StatusesExcept(CharacterStatus.DraftBanned);
+    public static TheoryData<CharacterStatus> NotActive => StatusesExcept(CharacterStatus.Active);
+
+    // Each review decision with a status it is allowed from, so only the reason can refuse it.
+    private static readonly Dictionary<string, (CharacterStatus From, Action<Character, string> Decide)> ReviewDecisions = new()
+    {
+        { "SendBack", (CharacterStatus.PendingApproval, (c, reason) => c.SendBack(reason)) },
+        { "BanDraft", (CharacterStatus.PendingApproval, (c, reason) => c.BanDraft(reason)) },
+        { "UnbanDraft", (CharacterStatus.DraftBanned, (c, reason) => c.UnbanDraft(reason)) },
+    };
+
+    private static readonly Dictionary<string, string> BadReasons = new()
+    {
+        { "empty", "" },
+        { "whitespace", "   " },
+        { "over the limit", new string('x', FieldLengths.Reason + 1) },
+    };
+
+    public static TheoryData<string, string> EveryDecisionWithEveryBadReason =>
+        new(ReviewDecisions.Keys.SelectMany(decision => BadReasons.Keys.Select(reason => (decision, reason))));
 
     [Fact]
     public void An_active_character_cannot_be_sent_back_and_stays_active()
@@ -90,5 +113,77 @@ public class CharacterLifecycleTests
 
         Assert.Equal("status", refused.ParamName);
         Assert.Equal(CharacterStatus.Active, character.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotActive))]
+    public void RemoveFromPlay_refuses_a_character_not_Active(CharacterStatus status)
+    {
+        var character = ACharacter().InStatus(status).Build();
+
+        var refused = Assert.Throws<CharacterRuleException>(() => character.RemoveFromPlay(Narrator, CharacterStatus.Dead, "Fell in battle.", Clock()));
+
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
+        Assert.Equal(status, character.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotDraft), MemberType = typeof(TestCharacters))]
+    public void SubmitForApproval_refuses_a_character_not_in_Draft(CharacterStatus status)
+    {
+        var character = ACharacter().InStatus(status).Build();
+
+        var refused = Assert.Throws<CharacterRuleException>(() => character.SubmitForApproval());
+
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
+        Assert.Equal(status, character.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotPendingApproval))]
+    public void BanDraft_refuses_a_character_not_PendingApproval(CharacterStatus status)
+    {
+        var character = ACharacter().InStatus(status).Build();
+
+        var refused = Assert.Throws<CharacterRuleException>(() => character.BanDraft("Inappropriate content."));
+
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
+        Assert.Equal(status, character.Status);
+    }
+
+    [Fact]
+    public void UnbanDraft_returns_a_DraftBanned_character_to_Draft()
+    {
+        var character = ACharacter().InStatus(CharacterStatus.DraftBanned).Build();
+
+        character.UnbanDraft("Content fixed.");
+
+        Assert.Equal(CharacterStatus.Draft, character.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotDraftBanned))]
+    public void UnbanDraft_refuses_a_character_not_DraftBanned(CharacterStatus status)
+    {
+        var character = ACharacter().InStatus(status).Build();
+
+        var refused = Assert.Throws<CharacterRuleException>(() => character.UnbanDraft("Content fixed."));
+
+        Assert.Equal(CharacterRuleException.CharacterInvalidStatusCode, refused.Code);
+        Assert.Equal(status, character.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryDecisionWithEveryBadReason))]
+    public void A_review_decision_refuses_a_blank_or_overlong_reason_and_keeps_the_status(string decision, string reason)
+    {
+        var (from, decide) = ReviewDecisions[decision];
+        var character = ACharacter().InStatus(from).Build();
+
+        // ThrowsAny: a blank reason is an ArgumentException, an overlong one its subclass ArgumentOutOfRangeException.
+        var refused = Assert.ThrowsAny<ArgumentException>(() => decide(character, BadReasons[reason]));
+
+        Assert.Equal("reason", refused.ParamName);
+        Assert.Equal(from, character.Status);
     }
 }

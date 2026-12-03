@@ -10,10 +10,11 @@ to apply. Advancement lives here rather than in a module of its own. See
 private to the character, so `Persistence/` checks them by reading them back from a real database.
 
 **Known gaps:**
-- A refusal test checks only the exception type, so it passes if any guard fires, not just the one
-  it names. Settling that waits on the error-handling design in the next stage.
-- A few refusals have no test yet: `UnbanDraft`, `GrantXp`'s amount and reason, and the status
-  checks on `UpdateDraft`, `SubmitForApproval`, `BanDraft` and `RemoveFromPlay`.
+- Every rule refusal is tested and asserts its code. Some argument checks are not, mostly null and
+  blank values. Among them, the reason that `RemoveFromPlay`, `ReturnToPlay`, `MarkFailed` and
+  `MarkAbandoned` require is checked but not tested.
+- No test can prove a refused call left no audit or ledger row, because those collections can't be
+  read (see "Rules every method follows").
 
 ## The shape
 
@@ -56,7 +57,11 @@ apply. It never holds the request history.
 
 - **Check, then change.** Every guard runs before the first assignment, and the ledger and audit
   rows are built before any state moves. A method that throws leaves the character exactly as it
-  was.
+  was, including no audit or ledger row. Tests can't see those two collections, so code review
+  enforces the order.
+- **Never save a context after a domain exception.** The refused call may have touched tracked
+  state, and `SaveChanges` would commit it atomically, as if it were real. Discard the context, and
+  record any failure through a fresh one.
 - **Time comes from an injected `TimeProvider`.** Nothing calls `DateTimeOffset.UtcNow`.
 - **Every change to an `Active` character writes an audit row** with an `Actor` (id and role at
   the time). Approval writes the first row; drafts and review before it are not audited. The audit trail
