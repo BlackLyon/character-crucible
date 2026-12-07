@@ -141,10 +141,12 @@ Recorded so none of these reads as an oversight:
 
 **Tested:** the domain's own guards, which are publishing once, editing only a draft, one open
 draft per ruleset, no reused version number, and only an owned, published version becoming
-current. That last one matters most, because invariant 4 has nothing else behind it.
+current. That last one matters most, because invariant 4 has nothing else behind it. The argument
+checks on creating a ruleset, opening a draft and publishing are tested too, and so is every length
+check.
 
-**Not yet tested:** the argument checks for blank values and version-number ranges in the
-`Ruleset` and `RulesetVersion` constructors and `Publish`. Length checks are tested.
+**Not yet tested:** the definition constructors' checks other than length, such as a blank key or
+description, and most null checks, which only our own code could trip.
 
 ## `PublicationRecord` and the content hash
 

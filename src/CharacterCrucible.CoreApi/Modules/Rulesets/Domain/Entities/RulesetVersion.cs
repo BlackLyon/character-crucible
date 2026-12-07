@@ -114,6 +114,7 @@ public class RulesetVersion
         ArgumentException.ThrowIfNullOrWhiteSpace(publisher);
         ArgumentException.ThrowIfNullOrWhiteSpace(publishedContent);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentOutOfRangeException.ThrowIfEqual(publishedBy, Guid.Empty, nameof(publishedBy));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rulesetName.Length, FieldLengths.Name, nameof(rulesetName));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(publisher.Length, FieldLengths.Publisher, nameof(publisher));
 

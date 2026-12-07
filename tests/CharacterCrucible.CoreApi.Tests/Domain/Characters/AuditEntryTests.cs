@@ -1,4 +1,5 @@
-﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
+﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 using static CharacterCrucible.CoreApi.Tests.Builders.TestCharacters;
@@ -8,9 +9,22 @@ namespace CharacterCrucible.CoreApi.Tests.Domain.Characters;
 /// <summary>Guards on an audit row and the change it records.</summary>
 public class AuditEntryTests
 {
-    // Every case gives a reason and a request id, so the argument under test is the only one missing.
+    // Every case gives a valid value for each argument except the one under test.
     private const string Reason = "Session award";
     private static readonly AuditChange Change = new("Strength raised.", [new ChangeEntry("traits.strength", "Strength", "2", "3")]);
+
+    // The actions that must say why, each with the engine version it must or must not carry.
+    private static readonly Dictionary<AuditAction, string?> NeedsAReason = new()
+    {
+        { AuditAction.StatusChanged, null },
+        { AuditAction.XpGranted, null },
+        { AuditAction.StoryGrant, EngineVersion },
+        { AuditAction.ManualEdit, EngineVersion },
+        { AuditAction.Refunded, EngineVersion },
+    };
+
+    public static TheoryData<AuditAction, string> EveryReasonedActionWithEveryBadReason =>
+        new(NeedsAReason.Keys.SelectMany(action => BadReasons.Keys.Select(reason => (action, reason))));
 
     [Theory]
     [InlineData(AuditAction.AdvancementApplied)]
@@ -88,5 +102,66 @@ public class AuditEntryTests
         var refused = Assert.Throws<ArgumentException>(() => new AuditChange("Strength raised.", none));
 
         Assert.Equal("changes", refused.ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryReasonedActionWithEveryBadReason))]
+    public void An_action_that_needs_a_reason_is_refused_with_a_blank_or_overlong_one(AuditAction action, string reason)
+    {
+        var requestId = Guid.CreateVersion7();
+        var versionId = Guid.CreateVersion7();
+
+        // ThrowsAny: a blank reason is an ArgumentException, an overlong one its subclass ArgumentOutOfRangeException.
+        var refused = Assert.ThrowsAny<ArgumentException>(() =>
+            new AuditEntry(Narrator, action, Change, BadReasons[reason], requestId, versionId, NeedsAReason[action], Clock()));
+
+        Assert.Equal("reason", refused.ParamName);
+    }
+
+    [Fact]
+    public void An_action_that_needs_no_reason_still_refuses_one_over_the_limit()
+    {
+        var versionId = Guid.CreateVersion7();
+        var overLimit = new string('x', FieldLengths.Reason + 1);
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AuditEntry(Narrator, AuditAction.CharacterApproved, Change, overLimit, null, versionId, null, Clock()));
+
+        Assert.Equal("reason", refused.ParamName);
+    }
+
+    [Fact]
+    public void An_actor_without_an_id_is_refused()
+    {
+        var versionId = Guid.CreateVersion7();
+        var nobody = new Actor(Guid.Empty, ActorRole.Narrator);
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AuditEntry(nobody, AuditAction.StatusChanged, Change, Reason, null, versionId, null, Clock()));
+
+        Assert.Equal("Id", refused.ParamName);
+    }
+
+    [Fact]
+    public void An_actor_with_an_undefined_role_is_refused()
+    {
+        var versionId = Guid.CreateVersion7();
+        var unknown = new Actor(Guid.CreateVersion7(), (ActorRole)99);
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AuditEntry(unknown, AuditAction.StatusChanged, Change, Reason, null, versionId, null, Clock()));
+
+        Assert.Equal("Role", refused.ParamName);
+    }
+
+    [Fact]
+    public void An_undefined_action_is_refused()
+    {
+        var versionId = Guid.CreateVersion7();
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AuditEntry(Narrator, (AuditAction)99, Change, Reason, null, versionId, null, Clock()));
+
+        Assert.Equal("action", refused.ParamName);
     }
 }

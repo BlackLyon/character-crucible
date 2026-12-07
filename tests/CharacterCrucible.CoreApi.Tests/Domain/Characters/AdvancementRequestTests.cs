@@ -15,6 +15,16 @@ public class AdvancementRequestTests
     private static readonly DateTimeOffset LaterTime = Now.AddDays(1);
     private static FakeTimeProvider Later() => new(LaterTime);
 
+    // The worker's two ways to close a request, each recording why.
+    private static readonly Dictionary<string, Action<AdvancementRequest, string>> Resolutions = new()
+    {
+        { "MarkFailed", (r, reason) => r.MarkFailed(reason, Later()) },
+        { "MarkAbandoned", (r, reason) => r.MarkAbandoned(reason, Later()) },
+    };
+
+    public static TheoryData<string, string> EveryResolutionWithEveryBadReason =>
+        new(Resolutions.Keys.SelectMany(resolution => BadReasons.Keys.Select(reason => (resolution, reason))));
+
     private static AdvancementRequest ARequestIn(RequestStatus status)
     {
         var character = ACharacter().InStatus(CharacterStatus.Active).Build();
@@ -170,5 +180,40 @@ public class AdvancementRequestTests
         Assert.Equal("reviewer", refused.ParamName);
         Assert.Equal(RequestStatus.PendingApproval, request.RequestStatus);
         Assert.Null(request.ReviewedBy);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryResolutionWithEveryBadReason))]
+    public void A_resolution_refuses_a_blank_or_overlong_reason_and_leaves_the_request_open(string resolution, string reason)
+    {
+        // Queued: in flight, so MarkAbandoned reaches its checks rather than returning as a no-op.
+        var request = ARequestIn(RequestStatus.Queued);
+
+        var refused = Assert.ThrowsAny<ArgumentException>(() => Resolutions[resolution](request, BadReasons[reason]));
+
+        Assert.Equal("reason", refused.ParamName);
+        Assert.Equal(RequestStatus.Queued, request.RequestStatus);
+        Assert.Null(request.ResolutionReason);
+        Assert.Null(request.ResolvedDate);
+    }
+
+    [Fact]
+    public void A_request_cannot_be_built_without_a_submitter()
+    {
+        var versionId = Guid.CreateVersion7();
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AdvancementRequest.ForAbility(Guid.Empty, Clock(), "riposte", 4, versionId, EngineVersion, requiresApproval: false));
+
+        Assert.Equal("submittedBy", refused.ParamName);
+    }
+
+    [Fact]
+    public void A_request_cannot_be_built_without_the_ruleset_version_it_was_evaluated_under()
+    {
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AdvancementRequest.ForAbility(Player.Id, Clock(), "riposte", 4, Guid.Empty, EngineVersion, requiresApproval: false));
+
+        Assert.Equal("evaluatedRulesetVersionId", refused.ParamName);
     }
 }

@@ -10,9 +10,12 @@ to apply. Advancement lives here rather than in a module of its own. See
 private to the character, so `Persistence/` checks them by reading them back from a real database.
 
 **Known gaps:**
-- Every rule refusal is tested and asserts its code. Some argument checks are not, mostly null and
-  blank values. Among them, the reason that `RemoveFromPlay`, `ReturnToPlay`, `MarkFailed` and
-  `MarkAbandoned` require is checked but not tested.
+- Every rule refusal is tested and asserts its code, and so are the argument checks on reasons,
+  the draft sheet, ids passed in, and an audit row's actor, action and reason. Not yet tested:
+  - most null checks, which only our own code could trip;
+  - a request's own values: its target key and engine version (blank or too long), a negative
+    cost, and a trait rating of 0;
+  - the length of an audit row's engine version.
 - No test can prove a refused call left no audit or ledger row, because those collections can't be
   read (see "Rules every method follows").
 

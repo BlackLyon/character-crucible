@@ -45,4 +45,18 @@ public class RulesetDraftTests
         Assert.Equal("2.0", draft.GetVersionString());
         Assert.Equal(2, ruleset.Versions.Count);
     }
+
+    [Theory]
+    [InlineData(0, 0, "majorVersion")]
+    [InlineData(-1, 0, "majorVersion")]
+    [InlineData(1, -1, "minorVersion")]
+    public void CreateDraft_refuses_a_version_number_out_of_range_and_opens_nothing(int major, int minor, string param)
+    {
+        var ruleset = ARuleset();
+
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(() => ruleset.CreateDraft(major, minor, RulesetVersionKind.Release));
+
+        Assert.Equal(param, refused.ParamName);
+        Assert.Empty(ruleset.Versions);
+    }
 }

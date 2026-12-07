@@ -23,14 +23,14 @@ The project is being built in stages, domain first. Nothing runs end to end yet.
 - **`Rulesets`:** written, mapped to Postgres with EF Core, and covered by Testcontainers
   persistence tests. Those include the database-level invariants and publishing an immutable
   version, which takes two saves. Guard tests cover its domain rules, such as publishing only once
-  and editing only a draft, each checked by breaking the code it covers. A few argument checks,
-  such as a blank name, are still untested. See
+  and editing only a draft, and its argument checks apart from a few on definitions. Each was
+  checked by breaking the code it covers. See
   [its README](src/CharacterCrucible.CoreApi/Modules/Rulesets/README.md).
 - **`Characters`:** the domain is written. That covers characters, their review and play status, XP
   with a ledger and an audit trail, and advancement requests from submission to apply. It's mapped
   to Postgres and covered by Testcontainers mapping tests. Guard tests cover most of its methods, and
   each was checked by breaking the code it covers and seeing the test fail. Every rule refusal is
-  tested. Some argument checks, mostly null and blank values, are not yet. See
+  tested, and most argument checks. Most null checks and a few value checks are not yet. See
   [its README](src/CharacterCrucible.CoreApi/Modules/Characters/README.md).
 - **EF probes:** a test project that pins down how EF Core and Npgsql behave, the facts the
   persistence design depends on, before the real configuration relies on them. See

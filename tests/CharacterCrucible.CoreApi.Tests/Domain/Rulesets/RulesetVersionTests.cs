@@ -29,6 +29,18 @@ public class RulesetVersionTests
 
     public static TheoryData<string> EveryMutator => new(Mutators.Keys);
 
+    // Each case breaks one argument of a valid Publish, keyed by the parameter the refusal must name.
+    private static readonly Dictionary<string, Action<RulesetVersion>> BadPublishes = new()
+    {
+        { "rulesetName", v => v.Publish("   ", "Test publisher", new FakeTimeProvider(PublishedAt), Guid.CreateVersion7(), "{}") },
+        { "publisher", v => v.Publish("Test system", "   ", new FakeTimeProvider(PublishedAt), Guid.CreateVersion7(), "{}") },
+        { "publishedContent", v => v.Publish("Test system", "Test publisher", new FakeTimeProvider(PublishedAt), Guid.CreateVersion7(), "   ") },
+        { "timeProvider", v => v.Publish("Test system", "Test publisher", null!, Guid.CreateVersion7(), "{}") },
+        { "publishedBy", v => v.Publish("Test system", "Test publisher", new FakeTimeProvider(PublishedAt), Guid.Empty, "{}") },
+    };
+
+    public static TheoryData<string> EveryBadPublish => new(BadPublishes.Keys);
+
     [Theory]
     [MemberData(nameof(EveryMutator))]
     public void A_published_version_refuses_every_mutator_and_stays_unchanged(string mutator)
@@ -62,5 +74,18 @@ public class RulesetVersionTests
         draft.UpdateReleaseNotes("Adds the duelist archetype.");
 
         Assert.Equal("Adds the duelist archetype.", draft.ReleaseNotes);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryBadPublish))]
+    public void Publish_refuses_a_blank_or_missing_argument_and_the_version_stays_a_draft(string param)
+    {
+        var draft = ARuleset().CreateDraft(1, 0, RulesetVersionKind.Release);
+
+        var refused = Assert.ThrowsAny<ArgumentException>(() => BadPublishes[param](draft));
+
+        Assert.Equal(param, refused.ParamName);
+        Assert.Equal(RulesetVersionStatus.Draft, draft.Status);
+        Assert.Null(draft.Publication);
     }
 }
