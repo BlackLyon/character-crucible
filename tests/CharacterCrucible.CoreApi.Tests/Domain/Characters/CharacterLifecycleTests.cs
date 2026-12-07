@@ -1,5 +1,4 @@
-﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
-using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
+﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Exceptions;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
@@ -18,23 +17,18 @@ public class CharacterLifecycleTests
     public static TheoryData<CharacterStatus> NotDraftBanned => StatusesExcept(CharacterStatus.DraftBanned);
     public static TheoryData<CharacterStatus> NotActive => StatusesExcept(CharacterStatus.Active);
 
-    // Each review decision with a status it is allowed from, so only the reason can refuse it.
-    private static readonly Dictionary<string, (CharacterStatus From, Action<Character, string> Decide)> ReviewDecisions = new()
+    // Each status change that needs a reason, with a status it is allowed from, so only the reason can refuse it.
+    private static readonly Dictionary<string, (CharacterStatus From, Action<Character, string> Change)> ReasonedChanges = new()
     {
         { "SendBack", (CharacterStatus.PendingApproval, (c, reason) => c.SendBack(reason)) },
         { "BanDraft", (CharacterStatus.PendingApproval, (c, reason) => c.BanDraft(reason)) },
         { "UnbanDraft", (CharacterStatus.DraftBanned, (c, reason) => c.UnbanDraft(reason)) },
+        { "RemoveFromPlay", (CharacterStatus.Active, (c, reason) => c.RemoveFromPlay(Narrator, CharacterStatus.Dead, reason, Clock())) },
+        { "ReturnToPlay", (CharacterStatus.Banned, (c, reason) => c.ReturnToPlay(Narrator, reason, Clock())) },
     };
 
-    private static readonly Dictionary<string, string> BadReasons = new()
-    {
-        { "empty", "" },
-        { "whitespace", "   " },
-        { "over the limit", new string('x', FieldLengths.Reason + 1) },
-    };
-
-    public static TheoryData<string, string> EveryDecisionWithEveryBadReason =>
-        new(ReviewDecisions.Keys.SelectMany(decision => BadReasons.Keys.Select(reason => (decision, reason))));
+    public static TheoryData<string, string> EveryChangeWithEveryBadReason =>
+        new(ReasonedChanges.Keys.SelectMany(change => BadReasons.Keys.Select(reason => (change, reason))));
 
     [Fact]
     public void An_active_character_cannot_be_sent_back_and_stays_active()
@@ -174,14 +168,14 @@ public class CharacterLifecycleTests
     }
 
     [Theory]
-    [MemberData(nameof(EveryDecisionWithEveryBadReason))]
-    public void A_review_decision_refuses_a_blank_or_overlong_reason_and_keeps_the_status(string decision, string reason)
+    [MemberData(nameof(EveryChangeWithEveryBadReason))]
+    public void A_status_change_refuses_a_blank_or_overlong_reason_and_keeps_the_status(string change, string reason)
     {
-        var (from, decide) = ReviewDecisions[decision];
+        var (from, act) = ReasonedChanges[change];
         var character = ACharacter().InStatus(from).Build();
 
         // ThrowsAny: a blank reason is an ArgumentException, an overlong one its subclass ArgumentOutOfRangeException.
-        var refused = Assert.ThrowsAny<ArgumentException>(() => decide(character, BadReasons[reason]));
+        var refused = Assert.ThrowsAny<ArgumentException>(() => act(character, BadReasons[reason]));
 
         Assert.Equal("reason", refused.ParamName);
         Assert.Equal(from, character.Status);

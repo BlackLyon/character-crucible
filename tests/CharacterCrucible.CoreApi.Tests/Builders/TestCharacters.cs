@@ -1,4 +1,5 @@
-﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
+﻿using CharacterCrucible.CoreApi.Modules.Characters.Domain.Constants;
+using CharacterCrucible.CoreApi.Modules.Characters.Domain.Entities;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.Enums;
 using CharacterCrucible.CoreApi.Modules.Characters.Domain.ValueObjects;
 using Microsoft.Extensions.Time.Testing;
@@ -38,6 +39,14 @@ internal static class TestCharacters
     /// <summary>Every status except <paramref name="allowed"/>, for a theory that each one is refused. Character or request statuses.</summary>
     public static TheoryData<TStatus> StatusesExcept<TStatus>(params TStatus[] allowed) where TStatus : struct, Enum =>
         new(Enum.GetValues<TStatus>().Except(allowed));
+
+    /// <summary>Reasons every reason check must refuse, keyed by a readable name for theory case names.</summary>
+    public static readonly IReadOnlyDictionary<string, string> BadReasons = new Dictionary<string, string>
+    {
+        { "empty", "" },
+        { "whitespace", "   " },
+        { "over the limit", new string('x', FieldLengths.Reason + 1) },
+    };
 
     /// <summary>Character statuses other than Draft, for the methods that only work on a draft.</summary>
     public static TheoryData<CharacterStatus> NotDraft => StatusesExcept(CharacterStatus.Draft);

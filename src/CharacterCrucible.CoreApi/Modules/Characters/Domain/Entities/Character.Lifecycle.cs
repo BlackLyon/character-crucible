@@ -54,6 +54,9 @@ public partial class Character
             throw new ArgumentOutOfRangeException(nameof(status), status, $"Invalid character status for removal from play. Must be {CharacterStatus.Banned}, {CharacterStatus.Dead}, or {CharacterStatus.Retired}.");
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reason.Length, FieldLengths.Reason, nameof(reason));
+
         RecordAudit(actor, AuditAction.StatusChanged, StatusChange(CharacterStatus.Active, status), reason, timeProvider);
         Status = status;
     }
@@ -64,6 +67,9 @@ public partial class Character
         {
             throw CharacterRuleException.CannotReturnToPlay(Status);
         }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(reason.Length, FieldLengths.Reason, nameof(reason));
 
         var previous = Status;
         RecordAudit(actor, AuditAction.StatusChanged, StatusChange(previous, CharacterStatus.Active), reason, timeProvider);
