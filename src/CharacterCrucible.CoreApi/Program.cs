@@ -1,10 +1,16 @@
-﻿using CharacterCrucible.CoreApi.Persistence;
+﻿using Asp.Versioning;
+
+using CharacterCrucible.CoreApi.Modules.Rulesets.Application;
+using CharacterCrucible.CoreApi.Modules.Rulesets.Application.Interfaces;
+using CharacterCrucible.CoreApi.Persistence;
+
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddControllers();
 
 // Fail at startup, not on the first request. UseNpgsql(null) builds without complaint and the
 // host starts clean, so a missing setting surfaced as "The ConnectionString property has not
@@ -29,6 +35,10 @@ builder.Services.AddHealthChecks()
         "database",
         customTestQuery: async (db, ct) => !(await db.Database.GetPendingMigrationsAsync(ct)).Any());
 
+builder.Services.AddScoped<ISnapshotService, SnapshotService>();
+builder.Services.AddApiVersioning(options =>
+    options.ApiVersionReader = new UrlSegmentApiVersionReader()).AddMvc();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -46,7 +56,7 @@ if (app.Environment.IsDevelopment())
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
 
-// Modules map their own endpoints here. See Modules/README.md for the rules.
+app.MapControllers();
 
 app.Run();
 
