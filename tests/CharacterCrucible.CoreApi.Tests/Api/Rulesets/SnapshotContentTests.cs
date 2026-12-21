@@ -1,10 +1,12 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Domain.ValueObjects;
 using CharacterCrucible.CoreApi.Tests.Api.Routes;
 using CharacterCrucible.CoreApi.Tests.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CharacterCrucible.CoreApi.Tests.Api.Rulesets;
@@ -91,6 +93,63 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
         Assert.True(cacheControl.Private);
         Assert.Equal(TimeSpan.FromSeconds(31_536_000), cacheControl.MaxAge);
         Assert.Contains(cacheControl.Extensions, extension => extension.Name == "immutable");
+    }
+
+    [Fact]
+    public async Task An_unknown_version_returns_404_naming_it()
+    {
+        var versionId = Guid.NewGuid();
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var details = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        Assert.NotNull(details);
+        Assert.Contains("does not exist", details.Detail);
+    }
+
+    [Fact]
+    public async Task A_draft_version_returns_404_saying_it_is_not_published()
+    {
+        var versionId = await PublishedVersions.SaveDraftAsync(api.Postgres, Ct);
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var details = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        Assert.NotNull(details);
+        Assert.Contains("draft", details.Detail);
+    }
+
+    // The route's guid constraint is what makes these a 404. Without it, binding fails and the answer is a 400.
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("12345")]
+    [InlineData("0193e2b4-7c1a-7000-8000-00000000000")]
+    public async Task A_malformed_id_returns_404(string malformedId)
+    {
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(malformedId), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_not_found_response_carries_a_traceId()
+    {
+        var versionId = Guid.NewGuid();
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var details = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        Assert.NotNull(details);
+        Assert.True(details.Extensions.TryGetValue("traceId", out var traceId), "The body has no traceId.");
+        Assert.False(string.IsNullOrWhiteSpace(traceId?.ToString()), "The traceId is blank.");
     }
 
     // What Publish stored, so the headers are checked against the row, not a copy the test computed.
