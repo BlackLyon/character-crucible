@@ -250,3 +250,5 @@ without the reviewer.
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
+
+<!-- CI runner check: not for merge -->
