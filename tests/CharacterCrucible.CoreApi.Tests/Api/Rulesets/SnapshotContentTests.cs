@@ -25,7 +25,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
             """;
         var contentBytes = Encoding.UTF8.GetBytes(content);
         var versionId = await PublishedVersions.SaveAsync(api.Postgres, Ct, content);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
         var bodyAsBytes = await response.Content.ReadAsByteArrayAsync(Ct);
@@ -38,7 +38,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     public async Task Get_content_sends_a_digest_that_matches_the_body()
     {
         var versionId = await PublishedVersions.SaveAsync(api.Postgres, Ct);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
         var body = await response.Content.ReadAsByteArrayAsync(Ct);
@@ -55,7 +55,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     {
         var versionId = await PublishedVersions.SaveAsync(api.Postgres, Ct);
         var stored = await StoredPublicationAsync(versionId);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -70,7 +70,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     {
         var versionId = await PublishedVersions.SaveAsync(api.Postgres, Ct);
         var stored = await StoredPublicationAsync(versionId);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -83,7 +83,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     public async Task Get_content_is_cached_privately_and_marked_immutable()
     {
         var versionId = await PublishedVersions.SaveAsync(api.Postgres, Ct);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -99,7 +99,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     public async Task An_unknown_version_returns_404_naming_it()
     {
         var versionId = Guid.NewGuid();
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -113,7 +113,7 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     public async Task A_draft_version_returns_404_saying_it_is_not_published()
     {
         var versionId = await PublishedVersions.SaveDraftAsync(api.Postgres, Ct);
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -123,25 +123,26 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
         Assert.Contains("draft", details.Detail);
     }
 
-    // The route's guid constraint is what makes these a 404. Without it, binding fails and the answer is a 400.
+    // The guid constraint means no route matches, so the fallback policy refuses even a reader: 403, not 404.
+    // Without the constraint the action would run, binding would fail, and the answer would be a 400.
     [Theory]
     [InlineData("not-a-guid")]
     [InlineData("12345")]
     [InlineData("0193e2b4-7c1a-7000-8000-00000000000")]
-    public async Task A_malformed_id_returns_404(string malformedId)
+    public async Task A_malformed_id_matches_no_route_and_is_refused(string malformedId)
     {
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(malformedId), Ct);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
     public async Task A_not_found_response_carries_a_traceId()
     {
         var versionId = Guid.NewGuid();
-        using var client = api.CreateClient();
+        using var client = ReaderClient();
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(versionId), Ct);
 
@@ -151,6 +152,9 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
         Assert.True(details.Extensions.TryGetValue("traceId", out var traceId), "The body has no traceId.");
         Assert.False(string.IsNullOrWhiteSpace(traceId?.ToString()), "The traceId is blank.");
     }
+
+    // The role's value as Entra sends it. A literal, so renaming the constant can't silently change the contract.
+    private HttpClient ReaderClient() => api.CreateClient(api.Tokens.Mint(["Snapshots.Read"]));
 
     // What Publish stored, so the headers are checked against the row, not a copy the test computed.
     private async Task<PublicationRecord> StoredPublicationAsync(Guid versionId)

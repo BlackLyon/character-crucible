@@ -4,7 +4,9 @@ using Asp.Versioning;
 
 using CharacterCrucible.CoreApi.Modules.Rulesets.Application.Interfaces;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Application.Models;
+using CharacterCrucible.CoreApi.Modules.Rulesets.Authorization;
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CharacterCrucible.CoreApi.Modules.Rulesets.Controllers;
@@ -23,6 +25,7 @@ public class RulesetsController : ControllerBase
     }
 
     /// <summary>The published content, byte for byte. Its hash and schema version travel in headers.</summary>
+    [Authorize(Policy = Policies.SnapshotsRead)]
     [HttpGet("versions/{id:guid}/content")]
     public async Task<IActionResult> GetPublishedContent(Guid id, CancellationToken ct)
     {

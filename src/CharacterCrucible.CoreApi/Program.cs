@@ -2,10 +2,14 @@
 
 using CharacterCrucible.CoreApi.Modules.Rulesets.Application;
 using CharacterCrucible.CoreApi.Modules.Rulesets.Application.Interfaces;
+using CharacterCrucible.CoreApi.Modules.Rulesets.Authorization;
 using CharacterCrucible.CoreApi.Persistence;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,11 +43,19 @@ builder.Services.AddScoped<ISnapshotService, SnapshotService>();
 builder.Services.AddApiVersioning(options =>
     options.ApiVersionReader = new UrlSegmentApiVersionReader()).AddMvc();
 
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(builder.Configuration, "AzureAd");
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Policies.SnapshotsRead, policy =>
+        policy.RequireRole(AppRoles.SnapshotsRead))
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAssertion(_ => false).Build());
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 // No UseHttpsRedirection: TLS terminates at the ingress in Container Apps,
@@ -53,8 +65,8 @@ if (app.Environment.IsDevelopment())
 // service had a database — "the process is up" — so a database blip does not pull every replica
 // out of rotation. /health/ready includes the database, and is what a deployment gate or an
 // alert should watch.
-app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready");
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready").AllowAnonymous();
 
 app.MapControllers();
 
