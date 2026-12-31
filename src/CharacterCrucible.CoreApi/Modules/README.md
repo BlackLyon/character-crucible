@@ -94,7 +94,8 @@ Modules/Rulesets/
 
 **Controllers never touch the `DbContext`.** They translate HTTP to a service call and the result
 back to a response. The service, behind its interface, does the work. Each action names its own
-policy; an action with none is refused by the fallback policy, so forgetting fails closed.
+policy. An action with no authorization attribute at all is refused by the fallback policy, so
+forgetting fails closed. A bare `[Authorize]` doesn't: it gets the default policy, any valid token.
 
 `Characters` follows the same layout and adds one kind, `Inputs/`: `CharacterDraft`, what a caller
 supplies to build or edit a sheet. It's not a value object, because it's never stored.

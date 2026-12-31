@@ -8,6 +8,7 @@ using CharacterCrucible.CoreApi.Tests.Api.Routes;
 using CharacterCrucible.CoreApi.Tests.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 namespace CharacterCrucible.CoreApi.Tests.Api.Rulesets;
 
@@ -168,6 +169,32 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
     {
         var tokenForAnotherAudience = api.Tokens.Mint(["Snapshots.Read"], audience: "44444444-4444-4444-4444-444444444444");
         using var client = api.CreateClient(tokenForAnotherAudience);
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_expired_token_is_refused_with_401()
+    {
+        // Ten minutes past expiry, beyond the five minutes of clock skew the validator allows.
+        var expiredToken = api.Tokens.Mint(["Snapshots.Read"], expires: DateTime.UtcNow.AddMinutes(-10));
+        using var client = api.CreateClient(expiredToken);
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_token_signed_by_another_key_is_refused_with_401()
+    {
+        // Same key id as the trusted key, so the signature itself is checked, not just the key lookup.
+        using var strangersRsa = RSA.Create(2048);
+        var strangersKey = new RsaSecurityKey(strangersRsa) { KeyId = api.Tokens.SigningKey.KeyId };
+        var forgedToken = api.Tokens.Mint(["Snapshots.Read"], signingKey: strangersKey);
+        using var client = api.CreateClient(forgedToken);
 
         using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
 
