@@ -51,12 +51,28 @@ builder.Services.AddAuthorizationBuilder()
         policy.RequireRole(AppRoles.SnapshotsRead))
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAssertion(_ => false).Build());
 
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = ctx =>
+    {
+        var code = ctx.HttpContext.Response.StatusCode;
+        if (code is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
+        {
+            ctx.ProblemDetails.Title = code == StatusCodes.Status401Unauthorized ? "Authentication required" : "Access denied";
+            ctx.ProblemDetails.Detail = code == StatusCodes.Status401Unauthorized ? "Failed to authenticate. A valid bearer token for this API is required." : "You are not authorized to access this resource.";
+        }
+    });
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
 }
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // No UseHttpsRedirection: TLS terminates at the ingress in Container Apps,
 // and redirecting inside the container causes loops.

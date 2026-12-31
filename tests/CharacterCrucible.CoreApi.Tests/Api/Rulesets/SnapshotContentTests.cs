@@ -185,6 +185,35 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    // The challenge header tells a client how to authenticate. JwtBearer adds it by default, so a custom
+    // challenge or a reordered pipeline could drop it, or the body, while the status stays 401.
+    [Fact]
+    public async Task A_refusal_for_no_token_carries_problem_details_and_a_bearer_challenge()
+    {
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(response.Headers.WwwAuthenticate, challenge => challenge.Scheme == "Bearer");
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var details = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        Assert.Equal((int)HttpStatusCode.Unauthorized, details?.Status);
+    }
+
+    [Fact]
+    public async Task A_refusal_for_a_missing_role_carries_problem_details()
+    {
+        using var client = api.CreateClient(api.Tokens.Mint(["Snapshots.Write"]));
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var details = await response.Content.ReadFromJsonAsync<ProblemDetails>(Ct);
+        Assert.Equal((int)HttpStatusCode.Forbidden, details?.Status);
+    }
+
     // The role's value as Entra sends it. A literal, so renaming the constant can't silently change the contract.
     private HttpClient ReaderClient() => api.CreateClient(api.Tokens.Mint(["Snapshots.Read"]));
 
