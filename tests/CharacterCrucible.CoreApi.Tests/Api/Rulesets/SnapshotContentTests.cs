@@ -153,6 +153,38 @@ public class SnapshotContentTests(CoreApiFixture api) : IClassFixture<CoreApiFix
         Assert.False(string.IsNullOrWhiteSpace(traceId?.ToString()), "The traceId is blank.");
     }
 
+    [Fact]
+    public async Task A_request_without_a_token_is_refused_with_401()
+    {
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_token_for_another_audience_is_refused_with_401()
+    {
+        var tokenForAnotherAudience = api.Tokens.Mint(["Snapshots.Read"], audience: "44444444-4444-4444-4444-444444444444");
+        using var client = api.CreateClient(tokenForAnotherAudience);
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_token_without_the_snapshot_role_is_refused_with_403()
+    {
+        var tokenWithoutSnapshotRole = api.Tokens.Mint(["Snapshots.Write"]);
+        using var client = api.CreateClient(tokenWithoutSnapshotRole);
+
+        using var response = await client.GetAsync(RulesetsRoutes.Snapshot(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     // The role's value as Entra sends it. A literal, so renaming the constant can't silently change the contract.
     private HttpClient ReaderClient() => api.CreateClient(api.Tokens.Mint(["Snapshots.Read"]));
 
