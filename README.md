@@ -41,8 +41,13 @@ The project is being built in stages, domain first. Nothing runs end to end yet.
   answers `/health`. Neither does its real work yet.
 - **CI** builds at zero warnings and runs the whole suite, probes included, on every pull request
   and every merge to `main`. Nothing deploys yet.
-- **Not started:** endpoints, authentication, the message pipeline, the Rules evaluator, the
-  front end, and deployment.
+- **The first endpoint:** the Core API serves a published ruleset version's content to the Rules
+  service, at `GET /v1/rulesets/versions/{id}/content`. Callers need an Entra token with the
+  `Snapshots.Read` app role, and authorization fails closed: an action with no policy of its own is
+  refused. Tests run the real pipeline with tokens minted in place of Entra. No Entra tenant exists
+  yet, and the Rules service doesn't call the endpoint yet.
+- **Not started:** the Characters endpoints, the message pipeline, the Rules evaluator, the front
+  end, and deployment.
 
 ## A note on scale, before anything else
 

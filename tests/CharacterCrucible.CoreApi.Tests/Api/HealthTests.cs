@@ -6,7 +6,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CharacterCrucible.CoreApi.Tests.Api;
 
-/// <summary>Proves the fixture boots the real app against the test database, and that the database is ready.</summary>
+/// <summary>Proves the fixture boots the real app against the test database, and that both health endpoints answer.</summary>
 public class HealthTests(CoreApiFixture api) : IClassFixture<CoreApiFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -30,6 +30,19 @@ public class HealthTests(CoreApiFixture api) : IClassFixture<CoreApiFixture>
         var body = await response.Content.ReadAsStringAsync(Ct);
 
         Assert.True(response.StatusCode == HttpStatusCode.OK && body == "Healthy", await DescribeHealthAsync());
+    }
+
+    // The platform's probes send no token. If liveness fell under the fallback policy, every replica would read as down.
+    [Fact]
+    public async Task Liveness_answers_without_a_token()
+    {
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync("/health", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", body);
     }
 
     // The endpoint says only "Unhealthy". This says which check failed, and why.

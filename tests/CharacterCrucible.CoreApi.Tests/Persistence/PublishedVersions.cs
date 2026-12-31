@@ -8,12 +8,12 @@ namespace CharacterCrucible.CoreApi.Tests.Persistence;
 /// <remarks>A new ruleset each call, so tests sharing a database never share a version.</remarks>
 internal static class PublishedVersions
 {
-    public static async Task<Guid> SaveAsync(PostgresFixture postgres, CancellationToken ct)
+    public static async Task<Guid> SaveAsync(PostgresFixture postgres, CancellationToken ct, string content = "{}")
     {
         await using var db = postgres.NewContext();
         var (ruleset, draft) = await SaveRulesetWithDraftAsync(db, ct);   // phase 1: both rows exist
 
-        draft.Publish(ruleset.Name, ruleset.Publisher, TimeProvider.System, Guid.CreateVersion7(), "{}");
+        draft.Publish(ruleset.Name, ruleset.Publisher, TimeProvider.System, Guid.CreateVersion7(), content);
         ruleset.SetCurrentVersion(draft);
         await db.SaveChangesAsync(ct);                                     // phase 2
 
