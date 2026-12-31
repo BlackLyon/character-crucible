@@ -85,8 +85,16 @@ Modules/Rulesets/
     Constants/      FieldLengths — one source for the guards and the EF configuration
     Exceptions/     the module's rule refusal, its codes and messages
   Persistence/      EF configurations          (added when needed)
-  Endpoints/        minimal API endpoints      (added when needed)
+  Application/      the module's services      (added when needed)
+    Interfaces/     ISnapshotService, …
+    Models/         result types the services return, such as SnapshotResult
+  Controllers/      HTTP only                  (added when needed)
+  Authorization/    AppRoles and Policies, the module's own (added when needed)
 ```
+
+**Controllers never touch the `DbContext`.** They translate HTTP to a service call and the result
+back to a response. The service, behind its interface, does the work. Each action names its own
+policy; an action with none is refused by the fallback policy, so forgetting fails closed.
 
 `Characters` follows the same layout and adds one kind, `Inputs/`: `CharacterDraft`, what a caller
 supplies to build or edit a sheet. It's not a value object, because it's never stored.
